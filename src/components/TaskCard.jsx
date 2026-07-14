@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Clock, Send, Zap, HelpCircle, CheckCheck, Timer } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { acceptTaskInFirestore, leaveTaskInFirestore, expireTaskInFirestore } from "../services/firebase/taskService";
 
 const QUICK_ACTIONS = [
   { label: 'On My Way', icon: Zap },
@@ -14,11 +15,8 @@ const QUICK_ACTIONS = [
 export default function TaskCard({ task, role, delay = 0 }) {
   const {
     user,
-    acceptTask,
-    leaveTask,
     expressInterest,
     sendChatMessage,
-    expireTask,
     volunteers,
   } = useApp();
 
@@ -41,8 +39,8 @@ export default function TaskCard({ task, role, delay = 0 }) {
   const acceptedCount = (task.acceptedBy || []).length;
   const interestedCount = (task.interestedVolunteers || []).length;
   const isFull = acceptedCount >= task.volunteersNeeded;
-  const hasAccepted = (task.acceptedBy || []).includes(user?.id);
-  const hasInterested = (task.interestedVolunteers || []).includes(user?.id);
+  const hasAccepted = (task.acceptedBy || []).includes(user?.uid);
+  const hasInterested = (task.interestedVolunteers || []).includes(user?.uid);
   const isHistoryTask = task.status === 'completed' || task.status === 'expired' || task.status === 'cancelled';
 
   // Chat panel visibility: organizers always see it; volunteers see it if accepted
@@ -62,18 +60,22 @@ export default function TaskCard({ task, role, delay = 0 }) {
       return Math.max(0, task.durationLimit - elapsedSeconds);
     };
 
-    const interval = setInterval(() => {
-      const remaining = calculateTimeLeft();
-      setTimeLeft(remaining);
-      if (remaining <= 0) {
-        clearInterval(interval);
-        expireTask(task.id);
-        toast('A task dispatch has expired.', { id: `expire-${task.id}`, icon: '⏰' });
-      }
-    }, 1000);
+const interval = setInterval(() => {
+  const remaining = calculateTimeLeft();
+  setTimeLeft(remaining);
+
+  if (remaining <= 0) {
+    clearInterval(interval);
+
+    toast('A task dispatch has expired.', {
+      id: `expire-${task.id}`,
+      icon: '⏰',
+    });
+  }
+}, 1000);
 
     return () => clearInterval(interval);
-  }, [task.expiresAt, task.createdAt, task.durationLimit, task.status, task.id, expireTask]);
+  }, [task.expiresAt, task.createdAt, task.durationLimit, task.status, task.id, expireTaskInFirestore]);
 
   // ── Auto-scroll chat ──────────────────────────────────────────
   useEffect(() => {
@@ -83,40 +85,57 @@ export default function TaskCard({ task, role, delay = 0 }) {
   }, [task.messages, chatCollapsed]);
 
   // ── Handlers ──────────────────────────────────────────────────
-  const handleAccept = e => {
+  const handleAccept = async(e) => {
     e.stopPropagation();
     if (isFull) {
       toast.error("Slots are full! Use 'I'm Interested' instead.");
       return;
     }
-    acceptTask(task.id, user.id);
+    await acceptTaskInFirestore(task.id, user.uid);
     toast.success('Task accepted. Locked on duty.');
     setChatCollapsed(false);
   };
 
   const handleInterest = e => {
     e.stopPropagation();
-    expressInterest(task.id, user.id);
+    expressInterest(task.id, user.uid);
     toast.success('Interest expressed! Waiting for organizer approval.');
   };
 
-  const handleLeave = e => {
+  const handleLeave = async(e) => {
     e.stopPropagation();
-    leaveTask(task.id, user.id);
+    await leaveTaskInFirestore(task.id, user.uid);
     toast.success('You left the task assignment.');
   };
 
-  const handleSendMessage = e => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
+
     if (!messageText.trim()) return;
-    sendChatMessage(task.id, user.id, user.name, messageText.trim());
-    setMessageText('');
+
+    await sendTaskMessage(
+      task.id,
+      user,
+      messageText.trim()
+    );
+
+    setMessageText("");
+
     setTimeout(() => chatInputRef.current?.focus(), 50);
   };
 
-  const handleQuickAction = actionLabel => {
-    sendChatMessage(task.id, user.id, user.name, `[Quick Action] ${actionLabel}`);
-    if (!chatCollapsed) return;
+  const handleQuickAction = async (actionLabel) => {
+
+    await sendTaskMessage(
+      task.id,
+      user,
+      `[Quick Action] ${actionLabel}`
+    );
+
+    if (!chatCollapsed) {
+      return;
+    }
+
     setChatCollapsed(false);
   };
 
@@ -249,93 +268,6 @@ export default function TaskCard({ task, role, delay = 0 }) {
               );
             })}
           </div>
-        </div>
-      )}
-
-      {/* ── Task Chat Panel ───────────────────────────────────── */}
-      {showChatPanel && (
-        <div className="task-chat-panel">
-          {/* Chat header with collapse toggle */}
-          <button
-            className="chat-header-toggle"
-            onClick={() => setChatCollapsed(c => !c)}
-            type="button"
-          >
-            <span className="chat-header-title">Task Chat Thread</span>
-            <span className="chat-msg-count">
-              {(task.messages || []).length} msg
-            </span>
-            <span className={`chat-collapse-icon ${chatCollapsed ? '' : 'open'}`}>▾</span>
-          </button>
-
-          {!chatCollapsed && (
-            <>
-              {/* Messages */}
-              <div className="chat-messages-container">
-                {(task.messages || []).length === 0 ? (
-                  <p className="chat-empty-msg">No messages yet. Start coordinating below.</p>
-                ) : (
-                  (task.messages || []).map(msg => {
-                    const isOwn = msg.senderId === user?.id;
-                    const isQuick = msg.text.startsWith('[Quick Action]');
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`chat-bubble-mono ${isOwn ? 'sent' : 'received'} ${isQuick ? 'quick-action-msg' : ''}`}
-                      >
-                        <div className="chat-bubble-info">
-                          <span className="chat-sender">{isOwn ? 'You' : msg.senderName}</span>
-                          <span className="chat-time">
-                            {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
-                        <p className="chat-text">
-                          {isQuick ? msg.text.replace('[Quick Action] ', '⚡ ') : msg.text}
-                        </p>
-                      </div>
-                    );
-                  })
-                )}
-                <div ref={chatEndRef} />
-              </div>
-
-              {/* Quick Actions Row */}
-              {!isHistoryTask && (
-                <div className="quick-actions-row">
-                  {/* eslint-disable-next-line no-unused-vars */}
-                  {QUICK_ACTIONS.map(({ label, icon: Icon }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => handleQuickAction(label)}
-                      className="quick-action-btn"
-                      title={label}
-                    >
-                      <Icon size={11} />
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Message Input */}
-              {!isHistoryTask && (
-                <form onSubmit={handleSendMessage} className="chat-input-row">
-                  <input
-                    ref={chatInputRef}
-                    type="text"
-                    placeholder="Type crew message..."
-                    value={messageText}
-                    onChange={e => setMessageText(e.target.value)}
-                    className="chat-input"
-                  />
-                  <button type="submit" className="chat-send-btn" disabled={!messageText.trim()}>
-                    <Send size={13} />
-                  </button>
-                </form>
-              )}
-            </>
-          )}
         </div>
       )}
 

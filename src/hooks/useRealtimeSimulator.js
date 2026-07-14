@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { TASK_TYPES, LOCATIONS } from '../data/mockData';
+import { createTask } from '../services/firebase/taskService';
 
 /**
  * Simulates real-time Firestore-like updates.
  * In production, replace this with onSnapshot listeners.
  */
-export function useRealtimeSimulator(addTask, enabled = true) {
+export function useRealtimeSimulator(enabled = true) {
   const intervalRef = useRef(null);
 
   useEffect(() => {
@@ -13,24 +14,37 @@ export function useRealtimeSimulator(addTask, enabled = true) {
 
     const priorities = ['low', 'medium', 'critical'];
 
-    const createRandomTask = () => {
-      const type = TASK_TYPES[Math.floor(Math.random() * TASK_TYPES.length)];
-      const location = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
-      const priority = priorities[Math.floor(Math.random() * priorities.length)];
-
-      addTask({
-        type,
-        priority,
-        location,
-        createdBy: 'organizer-sim',
-      });
+    const createRandomTask = async () => {
+    
+        const type = TASK_TYPES[Math.floor(Math.random() * TASK_TYPES.length)];
+        const location = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+        const priority = priorities[Math.floor(Math.random() * priorities.length)];
+    
+        await createTask({
+        
+            title: type,
+        
+            description: "Auto-generated dispatch",
+        
+            requiredSkill: type,
+        
+            priority,
+        
+            location,
+        
+            volunteersNeeded: 1,
+        
+            organizerId: "organizer-sim",
+        
+        });
+      
     };
 
     // Random interval between 12-30 seconds
     const scheduleNext = () => {
       const delay = 12000 + Math.random() * 18000;
-      intervalRef.current = setTimeout(() => {
-        createRandomTask();
+      intervalRef.current = setTimeout(async () => {
+        await createRandomTask();
         scheduleNext();
       }, delay);
     };
@@ -40,5 +54,5 @@ export function useRealtimeSimulator(addTask, enabled = true) {
     return () => {
       if (intervalRef.current) clearTimeout(intervalRef.current);
     };
-  }, [addTask, enabled]);
+  }, [enabled]);
 }

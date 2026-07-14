@@ -1,9 +1,11 @@
 import { Navigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { ShieldAlert, LogOut } from 'lucide-react';
 
 export default function AccessDeniedPage() {
-  const { user, logout } = useApp();
+  const { user } = useAuth();
+  const { logout } = useAuth();
 
   if (!user) {
     return <Navigate to="/login" replace />;

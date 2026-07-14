@@ -5,6 +5,8 @@ import {
   MessageSquare, MessageCircle, Send, ArrowLeft,
   Zap, Star, CheckCircle2, Shield, User
 } from 'lucide-react';
+import useRealtimeConversation from "../hooks/useRealtimeConversation";
+import { sendDirectMessage, markConversationAsRead, } from "../services/firebase/directMessageService";
 
 /**
  * ChatPage — Full-page Direct Messaging Hub
@@ -19,19 +21,19 @@ export default function ChatPage() {
   const {
     user,
     volunteers,
-    organizer,
+    organizers,
     activeTasks,
-    directMessages,
+    conversations,
     activeDirectChatVolunteerId,
     setActiveDirectChat,
-    sendDirectMessage,
-    markDirectMessagesRead,
   } = useApp();
 
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState(null);
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
+  const [search, setSearch] = useState("");
+
 
   // On mount only: if a contact was pre-selected (from notification / task details), open it.
   useEffect(() => {
@@ -43,81 +45,110 @@ export default function ChatPage() {
   }, []); // INTENTIONALLY only on mount
 
   // ── Thread helpers ────────────────────────────────────────────
-  const getThread = (partnerId) => {
-    if (!partnerId || !user) return [];
-    return (directMessages || []).filter(
-      m =>
-        (m.senderId === user.id && m.receiverId === partnerId) ||
-        (m.senderId === partnerId && m.receiverId === user.id)
-    );
+  const getThread = () => [];
+
+  const getUnreadCount = (partnerUid) => {
+
+      const conversationId =
+          [user.uid, partnerUid]
+              .sort()
+              .join("_");
+
+      const conversation =
+          conversations.find(
+              c => c.id === conversationId
+          );
+
+      if (!conversation) return 0;
+
+      return (
+          conversation.unreadCounts?.[user.uid] || 0
+      );
+
   };
-
-  const getUnreadCount = (partnerId) =>
-    (directMessages || []).filter(
-      m => m.senderId === partnerId && m.receiverId === user?.id && !m.read
-    ).length;
-
   // ── Contact List & Dynamic Sorting ──────────────────────────
-  const getContacts = () => {
-    if (!user) return [];
+const getContacts = () => {
 
-    let rawContacts = [];
-    if (user.role === 'organizer') {
-      rawContacts = volunteers.filter(v => v.role === 'volunteer' && v.approvalStatus === 'approved');
-    } else {
-      const otherApproved = volunteers.filter(v => v.role === 'volunteer' && v.approvalStatus === 'approved' && v.id !== user.id);
-      if (organizer) {
-        rawContacts = [organizer, ...otherApproved];
-      } else {
-        rawContacts = otherApproved;
-      }
-    }
+  if (!user) return [];
 
-    const isTaskMember = (contactId) => {
-      if (user.role === 'organizer') {
-        return activeTasks.some(t =>
-          (t.acceptedBy || []).includes(contactId) ||
-          (t.interestedVolunteers || []).includes(contactId)
-        );
-      }
-      if (contactId === organizer?.id) {
-        return activeTasks.some(t =>
-          (t.acceptedBy || []).includes(user.id) ||
-          (t.interestedVolunteers || []).includes(user.id)
-        );
-      }
-      return activeTasks.some(t => {
-        const crew = [...(t.acceptedBy || []), ...(t.interestedVolunteers || [])];
-        return crew.includes(user.id) && crew.includes(contactId);
-      });
-    };
+  const otherOrganizers = organizers.filter(
+    o => o.uid !== user.uid
+  );
 
-    return [...rawContacts].sort((a, b) => {
-      const unreadA = getUnreadCount(a.id);
-      const unreadB = getUnreadCount(b.id);
-      if (unreadA > 0 && unreadB === 0) return -1;
-      if (unreadB > 0 && unreadA === 0) return 1;
+  const otherVolunteers = volunteers.filter(
+    v =>
+      v.uid !== user.uid &&
+      v.approvalStatus === "approved"
+  );
 
-      const isMemberA = isTaskMember(a.id);
-      const isMemberB = isTaskMember(b.id);
-      if (isMemberA && !isMemberB) return -1;
-      if (isMemberB && !isMemberA) return 1;
+  const rawContacts = [
+    ...otherOrganizers,
+    ...otherVolunteers,
+  ];
 
-      const threadA = getThread(a.id);
-      const threadB = getThread(b.id);
-      const lastTsA = threadA.length > 0 ? threadA[threadA.length - 1].timestamp : 0;
-      const lastTsB = threadB.length > 0 ? threadB[threadB.length - 1].timestamp : 0;
-      if (lastTsA > 0 && lastTsB > 0) return lastTsB - lastTsA;
-      if (lastTsA > 0 && lastTsB === 0) return -1;
-      if (lastTsB > 0 && lastTsA === 0) return 1;
-
-      return a.name.localeCompare(b.name);
+  const isTaskMember = (contactUid) => {
+    return activeTasks.some(t => {
+      const crew = [
+        ...(t.acceptedBy || []),
+        ...(t.interestedVolunteers || []),
+      ];
+      return crew.includes(user.uid) && crew.includes(contactUid);
     });
   };
 
+  return [...rawContacts].sort((a, b) => {
+
+    const unreadA = getUnreadCount(a.uid);
+    const unreadB = getUnreadCount(b.uid);
+
+    if (unreadA > 0 && unreadB === 0) return -1;
+    if (unreadB > 0 && unreadA === 0) return 1;
+
+    const memberA = isTaskMember(a.uid);
+    const memberB = isTaskMember(b.uid);
+
+    if (memberA && !memberB) return -1;
+    if (memberB && !memberA) return 1;
+
+    const threadA = getThread(a.uid);
+    const threadB = getThread(b.uid);
+
+    const lastA = threadA.at(-1)?.createdAt?.toMillis?.() || 0;
+    const lastB = threadB.at(-1)?.createdAt?.toMillis?.() || 0;
+
+    return lastB - lastA || a.name.localeCompare(b.name);
+
+  });
+
+};
   const contacts = getContacts();
-  const selectedContact = selectedId ? contacts.find(c => c.id === selectedId) : null;
-  const thread = selectedId ? getThread(selectedId) : [];
+
+  const organizerContacts = contacts.filter(
+    c => c.role === "organizer"
+);
+
+const volunteerContacts = contacts.filter(
+    c => c.role === "volunteer"
+);
+
+  const filteredOrganizerContacts = organizerContacts.filter(contact =>
+    contact.name.toLowerCase().includes(search.toLowerCase())
+);
+
+const filteredVolunteerContacts = volunteerContacts.filter(contact =>
+    contact.name.toLowerCase().includes(search.toLowerCase())
+);
+
+
+  const selectedContact = selectedId
+    ? contacts.find(c => c.uid === selectedId)
+    : null;
+
+
+  const thread = useRealtimeConversation(
+      user?.uid,
+      selectedId
+  );
 
   // ── Auto scroll to latest message ────────────────────────────
   useEffect(() => {
@@ -126,43 +157,57 @@ export default function ChatPage() {
     }
   }, [thread.length]);
 
-  // ── Mark messages as read when a thread is open ───────────────
+
   useEffect(() => {
-    if (selectedId && user) {
-      const hasUnread = (directMessages || []).some(
-        m => m.senderId === selectedId && m.receiverId === user.id && !m.read
+
+  if (!selectedId || !user) return;
+
+  markConversationAsRead(
+    user.uid,
+    selectedId
+  );
+
+}, [selectedId, thread, user]);
+
+
+  const handleSelect = async (uid) => {
+
+      setSelectedId(uid);
+      setInput("");
+
+      await markConversationAsRead(
+          user.uid,
+          uid
       );
-      if (hasUnread) markDirectMessagesRead(selectedId, user.id);
-    }
-  }, [selectedId, directMessages, user, markDirectMessagesRead]);
 
-  const handleSelect = (id) => {
-    setSelectedId(id);
-    setInput('');
   };
 
-  const handleSend = (e) => {
-    e?.preventDefault();
-    if (!input.trim() || !selectedId || !user) return;
-    sendDirectMessage(
-      user.id,
-      user.name,
-      selectedId,
-      selectedContact?.name || 'User',
-      input.trim()
-    );
-    setInput('');
-  };
+const handleSend = async (e) => {
 
-  const sendQuick = (text) => {
-    if (!selectedId || !user) return;
-    sendDirectMessage(
-      user.id,
-      user.name,
-      selectedId,
-      selectedContact?.name || 'User',
-      text
+    e.preventDefault();
+
+    if (!input.trim() || !selectedContact) return;
+
+    await sendDirectMessage(
+        user,
+        selectedContact,
+        input.trim()
     );
+
+    setInput("");
+
+};
+
+  const sendQuick = async (text) => {
+
+      if (!selectedContact) return;
+
+      await sendDirectMessage(
+          user,
+          selectedContact,
+          text
+      );
+
   };
 
   const QUICK_REPLIES = ['Understood ✓', 'On my way!', 'Need help here', 'Task done!'];
@@ -173,7 +218,7 @@ export default function ChatPage() {
   const getOnlineStatus = (contact) => {
     if (!contact) return { label: 'Offline', dot: 'offline' };
     if (contact.role === 'organizer') return { label: 'Coordinator', dot: 'online' };
-    const onTask = activeTasks.some(t => (t.acceptedBy || []).includes(contact.id));
+    const onTask = activeTasks.some(t => (t.acceptedBy || []).includes(contact.uid));
     if (onTask) return { label: 'On Task', dot: 'busy' };
     if (contact.available) return { label: 'Available', dot: 'online' };
     return { label: 'Offline', dot: 'offline' };
@@ -184,6 +229,52 @@ export default function ChatPage() {
 
   if (!user) return null;
 
+  const renderContact = (contact) => {
+  const unread = getUnreadCount(contact.uid);
+  const lastMsg = getThread(contact.uid).slice(-1)[0];
+  const status = getOnlineStatus(contact);
+  const isSelected = selectedId === contact.uid;
+
+  return (
+    <button
+      key={contact.uid}
+      className={`cp-partner-item ${isSelected ? "active" : ""}`}
+      onClick={() => handleSelect(contact.uid)}
+    >
+      <div className="cp-partner-avatar-wrap">
+        <div className="cp-partner-avatar">
+          {initials(contact.name)}
+        </div>
+
+        <span
+          className={`chat-status-dot chat-status-dot--${status?.dot}`}
+        />
+      </div>
+
+      <div className="cp-partner-meta">
+        <div className="cp-partner-name-row">
+          <span className="cp-partner-name">
+            {contact.name}
+          </span>
+
+          {unread > 0 && (
+            <span className="cp-unread-badge">
+              {unread}
+            </span>
+          )}
+        </div>
+
+        <span className="cp-partner-preview">
+          {lastMsg
+            ? lastMsg.text.slice(0, 38) +
+              (lastMsg.text.length > 38 ? "…" : "")
+            : <em>Start a conversation</em>}
+        </span>
+      </div>
+    </button>
+  );
+};
+
   // ── Sidebar panel JSX ──────────────────────────────────────
   const SidebarPanel = (
     <div className="cp-sidebar">
@@ -191,48 +282,51 @@ export default function ChatPage() {
         <MessageCircle size={15} />
         <h3>Direct Messages</h3>
       </div>
+
+              <div className="cp-search-wrapper">
+
+          <input
+              type="text"
+              className="cp-search"
+              placeholder="🔎 Search crew..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+          />
+
+      </div>
+
       <div className="cp-partner-list">
         {contacts.length === 0 ? (
-          <div className="cp-empty">
-            <User size={28} />
-            <p>No contacts yet.</p>
-            <span>
-              {user.role === 'organizer'
-                ? 'Approved volunteers will appear here.'
-                : 'Your coordinator will appear here once approved.'}
-            </span>
-          </div>
-        ) : (
-          contacts.map(contact => {
-            const unread = getUnreadCount(contact.id);
-            const lastMsg = getThread(contact.id).slice(-1)[0];
-            const status = getOnlineStatus(contact);
-            const isSelected = selectedId === contact.id;
-            return (
-              <button
-                key={contact.id}
-                className={`cp-partner-item ${isSelected ? 'active' : ''}`}
-                onClick={() => handleSelect(contact.id)}
-              >
-                <div className="cp-partner-avatar-wrap">
-                  <div className="cp-partner-avatar">{initials(contact.name)}</div>
-                  <span className={`chat-status-dot chat-status-dot--${status?.dot}`} />
-                </div>
-                <div className="cp-partner-meta">
-                  <div className="cp-partner-name-row">
-                    <span className="cp-partner-name">{contact.name}</span>
-                    {unread > 0 && <span className="cp-unread-badge">{unread}</span>}
-                  </div>
-                  <span className="cp-partner-preview">
-                    {lastMsg
-                      ? lastMsg.text.slice(0, 38) + (lastMsg.text.length > 38 ? '…' : '')
-                      : <em>Start a conversation</em>}
-                  </span>
-                </div>
-              </button>
-            );
-          })
-        )}
+  <div className="cp-empty">
+    <User size={28} />
+    <p>No contacts yet.</p>
+    <span>No crew members available.</span>
+  </div>
+) : (
+  <>
+    {organizerContacts.length > 0 && (
+      <>
+        <div className="cp-contact-section">
+          <Shield size={12} />
+          <span>Coordinators</span>
+        </div>
+
+        {filteredOrganizerContacts.map(renderContact)}
+      </>
+    )}
+
+    {volunteerContacts.length > 0 && (
+      <>
+        <div className="cp-contact-section">
+          <User size={12} />
+          <span>Volunteers</span>
+        </div>
+
+        {filteredVolunteerContacts.map(renderContact)}
+      </>
+    )}
+  </>
+)}
       </div>
     </div>
   );
@@ -291,7 +385,7 @@ export default function ChatPage() {
                 </div>
                 {thread.map(msg => {
                   if (!msg?.text?.trim()) return null;
-                  const isMe = msg.senderId === user.id;
+                  const isMe = msg.senderUid === user.uid;
                   return (
                     <div key={msg.id} className={`cp-bubble-row ${isMe ? 'mine' : 'theirs'}`}>
                       {!isMe && (
@@ -302,12 +396,25 @@ export default function ChatPage() {
                       <div className={`cp-bubble ${isMe ? 'cp-bubble-sent' : 'cp-bubble-received'}`}>
                         {!isMe && <span className="cp-bubble-sender">{msg.senderName}</span>}
                         <p>{msg.text}</p>
-                        <span className="cp-bubble-time">
-                          {new Date(msg.timestamp).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
+
+                        <div className="cp-bubble-footer">
+
+                            <span className="cp-bubble-time">
+                                {msg.createdAt
+                                    ? msg.createdAt.toDate().toLocaleTimeString([], {
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                      })
+                                    : ""}
+                            </span>
+                                    
+                            {isMe && (
+                                <span className="cp-read-status">
+                                    {msg.read ? "✓✓" : "✓"}
+                                </span>
+                            )}
+
+                        </div>
                       </div>
                     </div>
                   );
@@ -403,7 +510,7 @@ export default function ChatPage() {
           )}
 
           {selectedContact.role !== 'organizer' && (() => {
-            const tasks = getContactTasks(selectedContact.id);
+            const tasks = getContactTasks(selectedContact.uid);
             if (tasks.length === 0) return null;
             return (
               <div className="chat-ctx-section">

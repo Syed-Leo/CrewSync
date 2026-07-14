@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAuth } from "../context/AuthContext";
 
 /**
  * ProtectedRoute Component
@@ -10,7 +10,11 @@ import { useApp } from '../context/AppContext';
  * - Unauthorized roles -> Redirect to /dashboard
  */
 export default function ProtectedRoute({ children, allowedRole }) {
-  const { user } = useApp();
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div>Loading...</div>;
+}
 
   if (!user) {
     return <Navigate to="/login" replace />;

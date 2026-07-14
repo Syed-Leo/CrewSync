@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAuth } from "../context/AuthContext";
+import { useApp } from "../context/AppContext";
 import { User, Mail, Lock, Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export default function SignupPage() {
-  const { signup, taskTypes } = useApp();
+  const { taskTypes } = useApp();
+  const { signup } = useAuth();
   const navigate = useNavigate();
   
   const [name, setName] = useState("");
@@ -54,21 +56,45 @@ export default function SignupPage() {
     await new Promise(r => setTimeout(r, 800));
 
     try {
-      signup({
-        name,
-        email,
-        password,
-        role,
-        skills: role === 'volunteer' ? selectedSkills : [],
-        location: role === 'volunteer' ? 'Lobby Area' : ''
-      });
+        
+      // Create user in Firebase Authentication
+      const credential = await signup({
+    name,
+    email,
+    password,
+    role,
+    skills: role === "volunteer" ? selectedSkills : [],
+});
+    
+      const firebaseUser = credential.user;
+    
+      // Save additional details in Firestore
+      try {
+  await signup({
+    name,
+    email,
+    password,
+    role,
+    skills: role === "volunteer" ? selectedSkills : [],
+});
+
+
+} catch (err) {
+  console.error("❌ Firestore Error:", err);
+}
+    
       setIsLoading(false);
-      navigate("/role-selection");
-    } catch {
+    
+      navigate("/login");
+    
+    } catch (error) {
+    
       setIsLoading(false);
-      setError("Signup failed. Please try again.");
-    }
-  };
+    
+      setError(error.message);
+    
+    }   
+      };
 
   return (
     <div className="auth-page-container">

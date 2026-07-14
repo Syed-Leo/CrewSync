@@ -1,24 +1,47 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAuth } from "../context/AuthContext";
+
+import {
+    subscribeToUsers,
+    approveUser,
+    rejectUser,
+} from "../services/firebase/userService";
 import { ArrowLeft, Check, X, Lock, Users, ShieldCheck, Search, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function ApprovalManagementPage() {
-  const { user, volunteers, approveUser, rejectUser } = useApp();
+  const { user } = useAuth();
+
+  const [volunteers, setVolunteers] = useState([]);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('volunteers');
   const [searchQuery, setSearchQuery] = useState('');
 
+
+      useEffect(() => {
+
+    const unsubscribe = subscribeToUsers((users) => {
+
+        setVolunteers(users);
+
+    });
+
+    return () => unsubscribe();
+
+}, []);
+
   // Admin = hardcoded admin@crewsync.com (or any approved organizer can approve volunteers)
   const isAdmin = user?.email === 'admin@crewsync.com';
 
-  // Separate pending lists by roleRequest
+  // Separate pending lists by role
+
+  console.log(volunteers);
   const pendingVolunteers = volunteers.filter(
-    v => v.approvalStatus === 'pending' && v.roleRequest === 'volunteer'
+    v => v.approvalStatus === 'pending' && v.role === 'volunteer'
   );
   const pendingOrganizers = volunteers.filter(
-    v => v.approvalStatus === 'pending' && v.roleRequest === 'organizer'
+    v => v.approvalStatus === 'pending' && v.role === 'organizer'
   );
   // All-time stats
   const approvedCount = volunteers.filter(v => v.approvalStatus === 'approved').length;
@@ -37,21 +60,22 @@ export default function ApprovalManagementPage() {
   );
 
   const handleApprove = targetUser => {
-    if (targetUser.roleRequest === 'organizer' && !isAdmin) {
+    if (targetUser.role === 'organizer' && !isAdmin) {
       toast.error('Admin credentials required to approve organizers.');
       return;
     }
-    approveUser(targetUser.id);
-    toast.success(`✓ Approved ${targetUser.name} as ${targetUser.roleRequest.toUpperCase()}`);
+    approveUser(targetUser.uid);
+    toast.success(`✓ Approved ${targetUser.name} as ${targetUser.role.toUpperCase()}`);
   };
 
   const handleReject = targetUser => {
-    if (targetUser.roleRequest === 'organizer' && !isAdmin) {
+    if (targetUser.role === 'organizer' && !isAdmin) {
       toast.error('Admin credentials required to reject organizer requests.');
       return;
     }
-    rejectUser(targetUser.id);
+    rejectUser(targetUser.uid);
     toast.success(`Rejected request for ${targetUser.name}`);
+
   };
 
   const RequestCard = ({ person, isOrgRequest = false }) => (

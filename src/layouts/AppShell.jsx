@@ -4,13 +4,15 @@ import { useState, useEffect } from 'react';
 import { LayoutGrid, PlusCircle, Users, User, Bell, Sun, Moon, Briefcase, LogOut, CheckSquare, MessageSquare } from 'lucide-react';
 import NotificationCenter from '../components/NotificationCenter';
 import DirectChatDrawer from '../components/DirectChatDrawer';
+import { useAuth } from "../context/AuthContext";
 
 /**
  * Responsive AppShell Layout
  * Adapts across Mobile, Tablet, and Desktop screen sizes.
  */
 export default function AppShell({ children }) {
-  const { user, volunteers, notifications, theme, toggleTheme, logout, celebration, clearCelebration, activeDirectChatVolunteerId, setActiveDirectChat } = useApp();
+  const { user, volunteers, notifications, theme, toggleTheme, celebration, clearCelebration, activeDirectChatVolunteerId, setActiveDirectChat } = useApp();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -31,10 +33,10 @@ export default function AppShell({ children }) {
   const unreadCount = notifications.filter(n => !n.read).length;
   const pendingApprovalsCount = volunteers.filter(v => v.approvalStatus === 'pending').length;
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+};
 
   // Sidebar links based on role
   const orgLinks = [

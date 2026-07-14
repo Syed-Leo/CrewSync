@@ -21,6 +21,7 @@ export default function DashboardPage({ screen = 'dashboard' }) {
     removeVolunteer,
   } = useApp();
 
+
   const [removeConfirmId, setRemoveConfirmId] = useState(null);
   const navigate = useNavigate();
 
@@ -136,7 +137,12 @@ export default function DashboardPage({ screen = 'dashboard' }) {
   // ORGANIZER DASHBOARD LAYOUT
   // ──────────────────────────────────────────────────────────────
   const orgPendingTasks  = useMemo(() => activeTasks.filter(t => t.status === 'pending'),   [activeTasks]);
-  const orgActiveTasks   = useMemo(() => activeTasks.filter(t => t.status === 'accepted'),  [activeTasks]);
+
+  const orgActiveTasks = useMemo(
+    () => activeTasks.filter(t => t.status === "assigned"),
+    [activeTasks]
+  );
+
   const orgCompletedTasks= useMemo(() => taskHistory.filter(t => t.status === 'completed'), [taskHistory]);
 
   const pendingApprovals = useMemo(
@@ -245,6 +251,32 @@ export default function DashboardPage({ screen = 'dashboard' }) {
                   >
                     <div className="kanban-task-title">{t.title}</div>
                     <div className="kanban-task-meta">
+                      <div
+                        style={{
+                          marginTop: "8px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "4px",
+                        }}
+                      >
+                        {(t.acceptedBy || []).map(uid => {
+                        
+                          const volunteer = volunteers.find(v => v.uid === uid);
+                        
+                          return (
+                            <span
+                              key={uid}
+                              style={{
+                                fontSize: "11px",
+                                color: "var(--text-muted)",
+                              }}
+                            >
+                              ✓ {volunteer?.name || "Unknown Volunteer"}
+                            </span>
+                          );
+                        
+                        })}
+                      </div>
                       <span className="kanban-task-slots">Crew: {t.acceptedBy.length}/{t.volunteersNeeded}</span>
                       <span className="kanban-task-timer">Active</span>
                     </div>
@@ -265,6 +297,8 @@ export default function DashboardPage({ screen = 'dashboard' }) {
                 <span className="kanban-col-title">Completed Logs</span>
                 <span className="kanban-count-pill">{orgCompletedTasks.length}</span>
               </div>
+
+              
               <div className="kanban-col-body">
                 {orgCompletedTasks.slice(0, 15).map(t => (
                   <div
@@ -370,17 +404,17 @@ export default function DashboardPage({ screen = 'dashboard' }) {
   // ──────────────────────────────────────────────────────────────
   const volunteerPendingDispatches = useMemo(() => {
     return activeTasks.filter(t => {
-      if (t.status !== 'pending') return false;
+      if (!["pending", "assigned"].includes(t.status)) return false;
       if ((t.acceptedBy || []).length >= t.volunteersNeeded) return false;
-      if ((t.acceptedBy || []).includes(user.id)) return false;
+      if ((t.acceptedBy || []).includes(user.uid)) return false;
       if (showAllTasks) return true;
       return (user.skills || []).includes(t.requiredSkill);
     });
-  }, [activeTasks, user.skills, showAllTasks, user.id]);
+  }, [activeTasks, user.skills, showAllTasks, user.uid]);
 
   const myActiveTask = useMemo(
-    () => activeTasks.find(t => (t.acceptedBy || []).includes(user.id)),
-    [activeTasks, user.id]
+    () => activeTasks.find(t => (t.acceptedBy || []).includes(user.uid)),
+    [activeTasks, user.uid]
   );
 
   const renderVolunteerQueue = () => {
@@ -451,7 +485,7 @@ export default function DashboardPage({ screen = 'dashboard' }) {
                       toast.error('Finish or leave your active task first!');
                       return;
                     }
-                    toggleAvailability(user.id);
+                    toggleAvailability(user.uid);
                     toast.success(`Status: ${user.available ? 'Busy' : 'Available'}`);
                   }}
                   className={`btn-avail-switch-mono ${!user.available ? 'busy-state' : 'online-state'}`}
@@ -560,8 +594,8 @@ export default function DashboardPage({ screen = 'dashboard' }) {
   // VOLUNTEER TASKS PAGE (screen='tasks')
   // ──────────────────────────────────────────────────────────────
   const myTaskHistory = useMemo(
-    () => taskHistory.filter(t => (t.acceptedBy || []).includes(user.id)),
-    [taskHistory, user.id]
+    () => taskHistory.filter(t => (t.acceptedBy || []).includes(user.uid)),
+    [taskHistory, user.uid]
   );
 
   const renderVolunteerTasks = () => (
@@ -651,11 +685,13 @@ export default function DashboardPage({ screen = 'dashboard' }) {
 
         <div className="crew-card-grid-mono">
           {approvedVolunteers.map((v, idx) => {
-            const vActive = activeTasks.find(t => (t.acceptedBy || []).includes(v.id));
-            const vInterested = activeTasks.find(t => (t.interestedVolunteers || []).includes(v.id));
-            const completedCount = taskHistory.filter(
-              t => t.status === 'completed' && (t.acceptedBy || []).includes(v.id)
-            ).length;
+            const vActive = activeTasks.find(t => (t.acceptedBy || []).includes(v.uid));
+
+          const vInterested = activeTasks.find(t => (t.interestedVolunteers || []).includes(v.uid));
+
+          const completedCount = taskHistory.filter(
+          t => t.status === 'completed' && (t.acceptedBy || []).includes(v.uid)
+          ).length;
 
             let liveStatus = v.available ? 'Ready on grid' : 'Offline';
             if (vActive) {
@@ -711,7 +747,7 @@ export default function DashboardPage({ screen = 'dashboard' }) {
                 <div className="crew-status-zone">
                   <span className="crew-live-status">{liveStatus}</span>
                   {activeTasks
-                    .filter(t => t.status === 'pending' && !(t.acceptedBy || []).includes(v.id) && (v.skills || []).includes(t.requiredSkill))
+                    .filter(t => t.status === 'pending' && !(t.acceptedBy || []).includes(v.uid) && (v.skills || []).includes(t.requiredSkill))
                     .slice(0, 1)
                     .map(t => (
                       <CrewResponseTimer key={t.id} expiresAt={new Date(t.createdAt).getTime() + t.durationLimit * 1000} />

@@ -68,4 +68,3 @@ export const auth = null;
  * }
  */
 
-console.log("CrewSync Firebase Services Client initialized in mock/standalone mode.");

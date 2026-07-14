@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { acceptTaskInFirestore , completeTaskInFirestore , requestTaskCompletion, leaveTaskInFirestore, cancelTaskInFirestore, deleteTaskInFirestore, } from "../services/firebase/taskService";
 import {
   MapPin, Clock, Users, ShieldAlert, BadgeInfo,
   ChevronLeft, Loader2, CheckCircle2, MessageSquare,
@@ -8,6 +9,8 @@ import {
   MessageCircle, Ban, Zap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import useRealtimeTaskMessages from "../hooks/useRealtimeTaskMessages";
+import { sendTaskMessage } from "../services/firebase/chatService";
 
 
 export default function TaskDetailsPage() {
@@ -18,11 +21,6 @@ export default function TaskDetailsPage() {
     activeTasks,
     taskHistory,
     volunteers,
-    acceptTask,
-    leaveTask,
-    completeTask,
-    cancelTask,
-    deleteTask,
     expressInterest,
     approveInterest,
     setActiveDirectChat,
@@ -35,6 +33,13 @@ export default function TaskDetailsPage() {
   const activeTask = activeTasks.find(t => t.id === id);
   const historicTask = taskHistory.find(t => t.id === id);
   const task = activeTask || historicTask;
+  const messages = useRealtimeTaskMessages(task?.id);
+
+
+
+const completionVolunteer = volunteers.find(
+  v => v.uid === task.completionRequestedBy
+);
 
 
   if (!task) {
@@ -54,8 +59,8 @@ export default function TaskDetailsPage() {
 
   const acceptedCount = (task.acceptedBy || []).length;
   const isFull = acceptedCount >= task.volunteersNeeded;
-  const hasAccepted = (task.acceptedBy || []).includes(user.id);
-  const hasInterest = (task.interestedVolunteers || []).includes(user.id);
+  const hasAccepted = (task.acceptedBy || []).includes(user.uid);
+  const hasInterest = (task.interestedVolunteers || []).includes(user.uid);
   const progressPercent = Math.min(100, Math.round((acceptedCount / task.volunteersNeeded) * 100));
   const isHistoric = !!historicTask;
   const isActive = !!activeTask;
@@ -79,11 +84,12 @@ export default function TaskDetailsPage() {
   // ── Action Handlers ─────────────────────────────────────────
 
   const handleAccept = async () => {
+
     if (isFull) { toast.error('Slots are already full!'); return; }
     setIsLoading(true);
     await new Promise(r => setTimeout(r, 600));
     setIsLoading(false);
-    acceptTask(task.id, user.id);
+    await acceptTaskInFirestore(task.id, user.uid);
     toast.success('Locked into event task crew!');
   };
 
@@ -92,7 +98,7 @@ export default function TaskDetailsPage() {
     setIsLoading(true);
     await new Promise(r => setTimeout(r, 400));
     setIsLoading(false);
-    expressInterest(task.id, user.id);
+    expressInterest(task.id, user.uid);
     toast.success('Standby interest logged. Awaiting organizer approval.');
   };
 
@@ -100,52 +106,114 @@ export default function TaskDetailsPage() {
     setIsLoading(true);
     await new Promise(r => setTimeout(r, 500));
     setIsLoading(false);
-    leaveTask(task.id, user.id);
+    await leaveTaskInFirestore(task.id, user.uid);
     toast('You left this task.', { icon: '🚪' });
     navigate('/dashboard');
   };
 
   const handleComplete = async (e) => {
-    e.preventDefault();
-    if (!note.trim()) { toast.error('Please enter a short completion description.'); return; }
-    setIsLoading(true);
-    await new Promise(r => setTimeout(r, 800));
-    setIsLoading(false);
-    completeTask(task.id, user.id, note);
-    toast.success('Resolution logged. You are now available!');
-    navigate('/dashboard');
+
+      e.preventDefault();
+
+      if (!note.trim()) {
+          toast.error("Please enter a short completion description.");
+          return;
+      }
+
+      try {
+
+          setIsLoading(true);
+
+          await requestTaskCompletion(
+              task.id,
+              user.uid,
+              note
+          );
+
+          toast.success("Completion request sent to the organizer.");
+
+          navigate("/dashboard");
+
+      } catch (err) {
+
+          console.error(err);
+
+          toast.error("Failed to send completion request.");
+
+      } finally {
+
+          setIsLoading(false);
+
+      }
+
   };
 
   const handleCancel = async () => {
-    if (!window.confirm('Cancel this dispatch? All crew members will be released.')) return;
-    setIsLoading(true);
-    await new Promise(r => setTimeout(r, 500));
-    setIsLoading(false);
-    cancelTask(task.id);
-    toast.error('Task dispatch cancelled.');
-    navigate('/dashboard');
+  
+      if (!window.confirm("Cancel this dispatch? All crew members will be released.")) return;
+  
+      try {
+      
+          setIsLoading(true);
+      
+          await cancelTaskInFirestore(task.id);
+      
+          toast.success("Task cancelled.");
+      
+          navigate("/dashboard");
+      
+      } catch (err) {
+      
+          console.error(err);
+      
+          toast.error("Failed to cancel task.");
+      
+      } finally {
+      
+          setIsLoading(false);
+      
+      }
+    
   };
 
-  const handleMarkComplete = async () => {
-    if (!window.confirm('Mark this task as complete? This will resolve all assignments.')) return;
+const handleMarkComplete = async () => {
+
+  if (!window.confirm("Mark this task as complete? This will resolve all assignments.")) return;
+
+  try {
+
     setIsLoading(true);
-    await new Promise(r => setTimeout(r, 500));
+
+    await completeTaskInFirestore(task.id , user.uid);
+
+    toast.success("Task marked as complete.");
+
+    navigate("/dashboard");
+
+  } catch (err) {
+
+    console.error(err);
+
+    toast.error("Failed to complete task.");
+
+  } finally {
+
     setIsLoading(false);
-    completeTask(task.id, user.id, 'Marked complete by organizer.');
-    toast.success('Task marked as complete.');
-    navigate('/dashboard');
-  };
+
+  }
+
+};
 
   const handleDelete = async () => {
     if (!window.confirm('Permanently delete this record? This cannot be undone.')) return;
-    deleteTask(task.id);
+    await deleteTaskInFirestore(task.id);
     toast.success('Record permanently deleted.');
     navigate('/dashboard');
   };
 
   const handleApproveInterest = (volunteerId) => {
     approveInterest(task.id, volunteerId);
-    const vol = volunteers.find(v => v.id === volunteerId);
+    const vol = volunteers.find(v => v.uid === volunteerId);
     toast.success(`${vol?.name || 'Volunteer'} promoted to active crew.`);
   };
 
@@ -269,7 +337,7 @@ export default function TaskDetailsPage() {
             <div className="crew-checkin-list">
               {(task.acceptedBy || []).length > 0 ? (
                 task.acceptedBy.map(vid => {
-                  const v = volunteers.find(vol => vol.id === vid);
+                  const v = volunteers.find(vol => vol.uid === vid);
                   if (!v) return null;
                   return (
                     <div key={vid} className="crew-checkin-card">
@@ -289,7 +357,7 @@ export default function TaskDetailsPage() {
                       {isOrganizerView && (
                         <button
                           className="crew-checkin-msg-btn"
-                          onClick={() => { setActiveDirectChat(v.id); navigate('/messages'); }}
+                          onClick={() => { setActiveDirectChat(v.uid); navigate('/messages'); }}
                           title={`Message ${v.name}`}
                         >
                           <MessageCircle size={12} />
@@ -317,7 +385,7 @@ export default function TaskDetailsPage() {
               </p>
               <div className="crew-checkin-list">
                 {task.interestedVolunteers.map(vid => {
-                  const v = volunteers.find(vol => vol.id === vid);
+                  const v = volunteers.find(vol => vol.uid === vid);
                   if (!v) return null;
                   return (
                     <div key={vid} className="crew-checkin-card standby-checkin-card">
@@ -494,7 +562,42 @@ export default function TaskDetailsPage() {
                   )}
                 </div>
               )}
-
+              {isOrganizerView && task.completionRequested && (
+                <div
+                  className="completion-request-card"
+                  style={{
+                    marginBottom: "20px",
+                    padding: "16px",
+                    border: "1px solid #facc15",
+                    borderRadius: "12px",
+                    background: "rgba(250,204,21,0.08)",
+                  }}
+                >
+                  <h3 style={{ marginBottom: "10px" }}>
+                    🟡 Completion Requested
+                  </h3>
+                
+                  <p>
+                    <strong>Volunteer:</strong>{" "}
+                    {completionVolunteer?.name || "Unknown Volunteer"}
+                  </p>
+                
+                  <p style={{ marginTop: "10px" }}>
+                    <strong>Resolution Report</strong>
+                  </p>
+                
+                  <div
+                    style={{
+                      marginTop: "6px",
+                      padding: "10px",
+                      borderRadius: "8px",
+                      background: "rgba(255,255,255,0.04)",
+                    }}
+                  >
+                    {task.completionNote}
+                  </div>
+                </div>
+              )}
               {/* Organizer controls */}
               {isOrganizerView && (
                 <div className="organizer-dock-controls">

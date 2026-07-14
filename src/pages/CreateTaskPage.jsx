@@ -4,12 +4,13 @@ import { useApp } from '../context/AppContext';
 import TaskCard from '../components/TaskCard';
 import { Send, Plus, X, Check, MapPin, BadgeInfo, Users, ShieldAlert, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { createTask } from "../services/firebase/taskService";
+import { useAuth } from "../context/AuthContext";
 
 const SESSION_KEY = "crewsync-create-task-draft";
 
 export default function CreateTaskPage() {
   const { 
-    addTask, 
     locations, 
     taskTypes, 
     addLocation, 
@@ -17,6 +18,8 @@ export default function CreateTaskPage() {
     addSkill, 
     deleteSkill 
   } = useApp();
+
+  const { user } = useAuth();
   
   const navigate = useNavigate();
 
@@ -141,11 +144,30 @@ export default function CreateTaskPage() {
     }
 
     setIsSubmitting(true);
-    await new Promise(r => setTimeout(r, 900));
-    setIsSubmitting(false);
 
-    addTask(form);
-    toast.success("Task dispatched to live crew queue!");
+    try {
+    
+        await createTask({
+        
+            ...form,
+        
+            organizerId: user.uid,
+        
+        });
+      
+        toast.success("Task dispatched to live crew queue!");
+      
+    } catch (error) {
+    
+        toast.error(error.message);
+    
+        return;
+    
+    } finally {
+    
+        setIsSubmitting(false);
+    
+    }
 
     sessionStorage.removeItem(SESSION_KEY);
     // Reset form using current locations/skills first element

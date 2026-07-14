@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Toaster } from 'react-hot-toast';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppShell from './layouts/AppShell';
 import LandingPage from './pages/LandingPage';
@@ -16,8 +17,49 @@ import AccessDeniedPage from './pages/AccessDeniedPage';
 import ApprovalManagementPage from './pages/ApprovalManagementPage';
 import ChatPage from './pages/ChatPage';
 
+
+import { useEffect } from "react";
+import { getTaskTypes } from "./services/firebase/taskTypeService";
+
+import { getLocations } from "./services/firebase/locationService";
+
+
 function AppRoutes() {
-  const { user } = useApp();
+  const { user, loading } = useAuth();
+
+  useEffect(() => {
+
+    async function load() {
+
+        const data = await getLocations();
+
+        console.log(data);
+
+    }
+
+    load();
+
+}, []);
+
+  useEffect(() => {
+
+    async function load() {
+
+        const data = await getTaskTypes();
+
+        console.log(data);
+
+    }
+
+    load();
+
+}, []);
+
+  if (loading) {
+
+    return <div>Loading...</div>;
+
+}
 
   return (
     <Routes>
@@ -147,37 +189,39 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppProvider>
-        <AppRoutes />
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border-strong)',
-              color: 'var(--text-primary)',
-              borderRadius: 'var(--r-md)',
-              fontSize: '13px',
-              padding: '12px 16px',
-              boxShadow: 'var(--shadow-lg)',
-              fontFamily: 'Inter, sans-serif',
-            },
-            success: {
-              iconTheme: {
-                primary: 'var(--text-primary)',
-                secondary: 'var(--bg-elevated)',
+      <AuthProvider>
+        <AppProvider>
+          <AppRoutes />
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              duration: 3000,
+              style: {
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-strong)',
+                color: 'var(--text-primary)',
+                borderRadius: 'var(--r-md)',
+                fontSize: '13px',
+                padding: '12px 16px',
+                boxShadow: 'var(--shadow-lg)',
+                fontFamily: 'Inter, sans-serif',
               },
-            },
-            error: {
-              iconTheme: {
-                primary: 'var(--text-primary)',
-                secondary: 'var(--bg-elevated)',
+              success: {
+                iconTheme: {
+                  primary: 'var(--text-primary)',
+                  secondary: 'var(--bg-elevated)',
+                },
               },
-            },
-          }}
-        />
-      </AppProvider>
+              error: {
+                iconTheme: {
+                  primary: 'var(--text-primary)',
+                  secondary: 'var(--bg-elevated)',
+                },
+              },
+            }}
+          />
+        </AppProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

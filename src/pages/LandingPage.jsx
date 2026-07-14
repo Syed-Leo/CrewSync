@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { Terminal, Shield, Cpu, Zap, ArrowRight, Check, Users, MessageSquare, Award, Lock, ShieldAlert, CheckSquare, BarChart, ChevronRight } from 'lucide-react';
 
+
 export default function LandingPage() {
   const navigate = useNavigate();
   const [hoveredNode, setHoveredNode] = useState(null);

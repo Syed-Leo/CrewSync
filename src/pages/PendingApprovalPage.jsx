@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Clock, LogOut, ShieldCheck, UserCheck, Lock, CheckCircle2, RefreshCw } from 'lucide-react';
+import { useAuth } from "../context/AuthContext";
 
 export default function PendingApprovalPage() {
-  const { user, logout } = useApp();
+  const { user, logout } = useAuth();
   const [dots, setDots] = useState('');
   const [pulse, setPulse] = useState(false);
   const intervalRef = useRef(null);

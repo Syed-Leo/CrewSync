@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAuth } from "../context/AuthContext";
 import { ShieldCheck, Mail, Lock, Loader2, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
-  const { login, authenticate } = useApp();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -13,39 +13,44 @@ export default function LoginPage() {
   const [focusedInput, setFocusedInput] = useState(null);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
+  e.preventDefault();
+  setError("");
 
-    // Validation checks
-    if (!email || !password) {
-      setError("Please fill in all fields.");
-      return;
-    }
-    if (!email.includes("@")) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
+  if (!email || !password) {
+    setError("Please fill in all fields.");
+    return;
+  }
 
-    setIsLoading(true);
-    // Simulate real network delay for micro-interactions
-    await new Promise((r) => setTimeout(r, 700));
+  if (!email.includes("@")) {
+    setError("Please enter a valid email address.");
+    return;
+  }
 
-    const result = authenticate(email, password);
+  if (password.length < 6) {
+    setError("Password must be at least 6 characters.");
+    return;
+  }
+
+  setIsLoading(true);
+
+  await new Promise((r) => setTimeout(r, 700));
+
+  try {
+
+    await login(email, password);
+
+    navigate("/role-selection");
+
+  } catch (error) {
+
+    setError(error.message);
+
+  } finally {
+
     setIsLoading(false);
 
-    if (!result.success) {
-      setError("Invalid email credentials or password.");
-      return;
-    }
-
-    // Success! Log the user in and redirect to Role Selection Page
-    login(result.user);
-    navigate("/role-selection");
-  };
+  }
+};
 
   return (
     <div className="auth-page-container">
@@ -134,7 +139,7 @@ export default function LoginPage() {
         </div>
 
         {/* Demo credentials hint */}
-        <div className="demo-credentials-card">
+        {/*<div className="demo-credentials-card">
           <div className="demo-header">
             <ShieldCheck size={12} />
             <span>Developer Sandbox Accounts:</span>
@@ -147,7 +152,7 @@ export default function LoginPage() {
             <span>Volunteer:</span>
             <code>priya@crewsync.com</code> / <code>priya123</code>
           </div>
-        </div>
+        </div>*/}
       </div>
     </div>
   );

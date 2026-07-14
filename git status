@@ -1,0 +1,153 @@
+[1mdiff --git a/package-lock.json b/package-lock.json[m
+[1mindex ac830ba..611c447 100644[m
+[1m--- a/package-lock.json[m
+[1m+++ b/package-lock.json[m
+[36m@@ -8,6 +8,7 @@[m
+       "name": "reactapp",[m
+       "version": "0.0.0",[m
+       "dependencies": {[m
+[32m+[m[32m        "firebase": "^12.15.0",[m
+         "framer-motion": "^12.38.0",[m
+         "lucide-react": "^1.8.0",[m
+         "react": "^19.2.4",[m
+[36m@@ -458,6 +459,649 @@[m
+         "node": "^18.18.0 || ^20.9.0 || >=21.1.0"[m
+       }[m
+     },[m
+[32m+[m[32m    "node_modules/@firebase/ai": {[m
+[32m+[m[32m      "version": "2.13.1",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/ai/-/ai-2.13.1.tgz",[m
+[32m+[m[32m      "integrity": "sha512-RhT/VViTPBSplhQSuEp62HhLvfsV+LowMh8ZUo5MMRDzG7oFtSget4Kmg5oHP50hDVyWQuQj6to9iPFEZk08Tw==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/app-check-interop-types": "0.3.4",[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "engines": {[m
+[32m+[m[32m        "node": ">=20.0.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@firebase/app": "0.x",[m
+[32m+[m[32m        "@firebase/app-types": "0.x"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/analytics": {[m
+[32m+[m[32m      "version": "0.10.22",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/analytics/-/analytics-0.10.22.tgz",[m
+[32m+[m[32m      "integrity": "sha512-8BSaq/QRGU1+xyi8L2PTLTJU7MH9aMA72RQdIxrbhWFauOZY9OXo8f2YDN/972xA8d588tlnNVEQ2Mo69pT9Ow==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/installations": "0.6.22",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@firebase/app": "0.x"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/analytics-compat": {[m
+[32m+[m[32m      "version": "0.2.28",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/analytics-compat/-/analytics-compat-0.2.28.tgz",[m
+[32m+[m[32m      "integrity": "sha512-lIAlqUUbBu93FJMlQfslryQtBwwzdzvp23ePC6FNgymXk6Ook5v4Uvc0vdutvoIeqmyA3LfP0ZeRFK8+11kOOQ==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/analytics": "0.10.22",[m
+[32m+[m[32m        "@firebase/analytics-types": "0.8.4",[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@firebase/app-compat": "0.x"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/analytics-types": {[m
+[32m+[m[32m      "version": "0.8.4",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/analytics-types/-/analytics-types-0.8.4.tgz",[m
+[32m+[m[32m      "integrity": "sha512-zQ+XTgkwH6CY/eUSHJRP7e4LxM30RCxlCmob5sy2axs25GE3Ny0XdgpDscMTHHQIGqWkxPXad4w2Mw9sCgT8zQ==",[m
+[32m+[m[32m      "license": "Apache-2.0"[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app": {[m
+[32m+[m[32m      "version": "0.15.0",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app/-/app-0.15.0.tgz",[m
+[32m+[m[32m      "integrity": "sha512-soIskolmGgbpi0K/MfrjtdpO1220qRCbXA4Z8Qx3lM+fVwA3q40m+OM+7zBHd2nuQCrLXb33L6Oc1aBH3Y26AQ==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "idb": "7.1.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "engines": {[m
+[32m+[m[32m        "node": ">=20.0.0"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app-check": {[m
+[32m+[m[32m      "version": "0.12.0",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app-check/-/app-check-0.12.0.tgz",[m
+[32m+[m[32m      "integrity": "sha512-wMeT6HLWRAuW7Cp/5UjWBGKgjPNxWNOoNf4PRIv0weljoGMZVeqbUY7wNBWTI2/31cX1NlXx8gQruDLsUShB3Q==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "engines": {[m
+[32m+[m[32m        "node": ">=20.0.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@firebase/app": "0.x"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app-check-compat": {[m
+[32m+[m[32m      "version": "0.4.5",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app-check-compat/-/app-check-compat-0.4.5.tgz",[m
+[32m+[m[32m      "integrity": "sha512-JI17mVcZs34zO6ZeSCrw4U2iohqy+n6GIzkbmsA+TbVjmvFLkUKt3bs5M+qRBteQm/0IWzqSHYFzEQLzDTQebg==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/app-check": "0.12.0",[m
+[32m+[m[32m        "@firebase/app-check-types": "0.5.4",[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "engines": {[m
+[32m+[m[32m        "node": ">=20.0.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@firebase/app-compat": "0.x"[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app-check-interop-types": {[m
+[32m+[m[32m      "version": "0.3.4",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app-check-interop-types/-/app-check-interop-types-0.3.4.tgz",[m
+[32m+[m[32m      "integrity": "sha512-zz3i6e13B8BfWiLy8MABtTh8aGIACgKbf9UVnyHcWs+yQzJXgQcl8A46b0zfaiJHdQ+niF0ouAfcpuf+3LMPQg==",[m
+[32m+[m[32m      "license": "Apache-2.0"[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app-check-types": {[m
+[32m+[m[32m      "version": "0.5.4",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app-check-types/-/app-check-types-0.5.4.tgz",[m
+[32m+[m[32m      "integrity": "sha512-xV7JsIyzVr15aA7f3Pi0rB9gdBuVubs89FGA8VkRYA4g0l78poADgdfrScgf7NndSg9mm7cR7PJyY0+t22KaGw==",[m
+[32m+[m[32m      "license": "Apache-2.0"[m
+[32m+[m[32m    },[m
+[32m+[m[32m    "node_modules/@firebase/app-compat": {[m
+[32m+[m[32m      "version": "0.5.14",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/@firebase/app-compat/-/app-compat-0.5.14.tgz",[m
+[32m+[m[32m      "integrity": "sha512-rgFmiofYsdS9ZG/Bht3OBxJtPD3zWE1cffShWubEm+4+qZeyzCbmtb1q6jOEjN9fB7uufe4rQmWOPXouR3758Q==",[m
+[32m+[m[32m      "license": "Apache-2.0",[m
+[32m+[m[32m      "dependencies": {[m
+[32m+[m[32m        "@firebase/app": "0.15.0",[m
+[32m+[m[32m        "@firebase/component": "0.7.3",[m
+[32m+[m[32m        "@firebase/logger": "0.5.1",[m
+[32m+[m[32m        "@firebase/util": "1.15.1",[m
+[32m+[m[32m        "tslib": "^2.1.0"[m
+[32m+[m[32m      },[m
+[32m+[m

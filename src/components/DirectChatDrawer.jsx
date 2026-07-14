@@ -48,7 +48,7 @@ export default function DirectChatDrawer() {
   // Mark messages read when chat opens
   useEffect(() => {
     if (partnerId && user?.id) {
-      markDirectMessagesRead(partnerId, user.id);
+      markDirectMessagesRead(partnerId, user.uid);
     }
   }, [partnerId, user?.id, thread.length, markDirectMessagesRead]);
 
@@ -63,7 +63,7 @@ export default function DirectChatDrawer() {
     if (!text) return;
 
     sendDirectMessage(
-      user.id,
+      user.uid,
       user.name,
       partnerId,
       partnerName,
@@ -114,7 +114,7 @@ export default function DirectChatDrawer() {
               </div>
             ) : (
               thread.map(msg => {
-                const isMe = msg.senderId === user.id;
+                const isMe = msg.senderUid === user.uid;
                 return (
                   <div key={msg.id} className={`dcd-bubble-row ${isMe ? 'dcd-mine' : 'dcd-theirs'}`}>
                     {!isMe && (
@@ -140,7 +140,7 @@ export default function DirectChatDrawer() {
             {quickReplies.map(r => (
               <button key={r} className="dcd-quick-btn" onClick={() => {
                 sendDirectMessage(
-                  user.id,
+                  user.uid,
                   user.name,
                   partnerId,
                   partnerName,

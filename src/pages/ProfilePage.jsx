@@ -4,25 +4,27 @@ import { useApp } from '../context/AppContext';
 import { calculateLevelInfo, ACHIEVEMENTS } from '../data/xpConfig';
 import { LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useAuth } from "../context/AuthContext";
+
 
 export default function ProfilePage() {
   const {
-    user,
-    logout,
-    activeTasks,
-    taskHistory,
-    volunteers,
-    toggleAvailability,
-    notifications,
-  } = useApp();
+  user,
+  activeTasks,
+  taskHistory,
+  volunteers,
+  toggleAvailability,
+  notifications,
+} = useApp();
+
+  const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    toast.success('Logged out successfully.');
-    navigate('/');
+  const handleLogout = async () => {
+    await logout();
+    toast.success("Logged out successfully.");
+    navigate("/");
   };
-
   const isBusy = !user.available;
   const levelInfo = calculateLevelInfo(user.xp || 0);
 
@@ -38,7 +40,7 @@ export default function ProfilePage() {
     .filter(v => v.role === 'volunteer' && v.approvalStatus === 'approved')
     .sort((a, b) => (b.xp || 0) - (a.xp || 0));
 
-  const userRank = leaderboard.findIndex(v => v.id === user.id) + 1;
+  const userRank = leaderboard.findIndex(v => v.id === user.uid) + 1;
 
   const milestones = [
     { lvl: 1, label: 'Rookie',    xp: 0 },
@@ -52,12 +54,12 @@ export default function ProfilePage() {
     if (user.role !== 'volunteer') return [];
     
     return notifications.filter(notif => {
-      if (notif.targetVolunteerId === user.id) return true;
+      if (notif.targetVolunteerId === user.uid) return true;
       if (notif.taskId) {
         const task = activeTasks.find(t => t.id === notif.taskId) || taskHistory.find(t => t.id === notif.taskId);
         if (task) {
-          const isAssigned = (task.acceptedBy || []).includes(user.id);
-          const isInterested = (task.interestedVolunteers || []).includes(user.id);
+          const isAssigned = (task.acceptedBy || []).includes(user.uid);
+          const isInterested = (task.interestedVolunteers || []).includes(user.uid);
           return isAssigned || isInterested;
         }
       }
@@ -66,7 +68,7 @@ export default function ProfilePage() {
       }
       return false;
     }).slice(0, 5);
-  }, [notifications, activeTasks, taskHistory, user.id, user.role]);
+  }, [notifications, activeTasks, taskHistory, user.uid, user.role]);
 
   return (
     <div className="profile-page-container afu">
@@ -151,13 +153,13 @@ export default function ProfilePage() {
               <button
                 onClick={() => {
                   const activeAssignments = activeTasks.filter(t =>
-                    (t.acceptedBy || []).includes(user.id)
+                    (t.acceptedBy || []).includes(user.uid)
                   );
                   if (activeAssignments.length > 0) {
                     toast.error('Finish your active task first!');
                     return;
                   }
-                  toggleAvailability(user.id);
+                  toggleAvailability(user.uid);
                   toast.success(`Status set to ${user.available ? 'Busy' : 'Available'}`);
                 }}
                 className={`btn-avail-switch-mono ${isBusy ? 'busy-state' : 'online-state'}`}
